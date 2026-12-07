@@ -1,12 +1,24 @@
 #include "utils.h"
-#include "player.h"
 
-char g_item_names[MAX_ITEMS][MAX_NAME_LEN];
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static const char* default_names[MAX_ITEMS] = {
     "Пусто", "Дерево", "Камень", "Семена", "Железо",
     "Золото", "Яблоко", "Зелье", "Верёвка", "Факел"
 };
+
+void get_farmer_name(char* name) {
+    printf("Введите имя фермера: ");
+    if (!fgets(name, MAX_FARMER_NAME, stdin)) {
+        name[0] = '\0';
+        return;
+    }
+    size_t len = strlen(name);
+    if (len > 0 && name[len - 1] == '\n') name[len - 1] = '\0';
+    if (strlen(name) == 0) strcpy(name, "Фермер");
+}
 
 int read_int(const char* prompt, int* out) {
     printf("%s", prompt);
@@ -20,22 +32,6 @@ int read_int(const char* prompt, int* out) {
     while ((c = getchar()) != '\n' && c != EOF) {}
     *out = v;
     return 1;
-}
-
-void get_farmer_name(char* name) {
-    printf("Введите имя фермера: ");
-    if (!fgets(name, MAX_FARMER_NAME, stdin)) {
-        name[0] = '\0';
-        return;
-    }
-    size_t len = strlen(name);
-    if (len > 0 && name[len - 1] == '\n') name[len - 1] = '\0';
-    if (strlen(name) == 0) strcpy(name, "Фермер");
-}
-
-const char* get_item_name(int id) {
-    if (id < 0 || id >= MAX_ITEMS) return "???";
-    return g_item_names[id];
 }
 
 void advance_hours(int* day, int* hour, int hours) {
@@ -83,29 +79,7 @@ int find_id_by_name(const char item_names[MAX_ITEMS][MAX_NAME_LEN], const char* 
     return -1;
 }
 
-void write_diary(const struct Player* p, int day, int hour) {
-    FILE* diary = fopen("diary.txt", "a");
-    if (!diary) {
-        printf("Не удалось открыть diary.txt для записи.\n");
-        return;
-    }
-
-    fprintf(diary, "=== Дневник фермера ===\n");
-    fprintf(diary, "Имя фермера: %s\n", p->name);
-    fprintf(diary, "Дата: День %d, %02d:00\n", day, hour);
-    fprintf(diary, "Здоровье: %d/%d, Выносливость: %d/%d, Золото: %d\n",
-            p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold);
-    fprintf(diary, "Макс. здоровье: %d, Атака: %d, Защита: %d\n",
-            p->max_hp, p->attack + p->attack_mod, p->defense + p->defense_mod);
-    fprintf(diary, "Инвентарь:\n");
-    for (int i = 0; i < INVENTORY_SIZE; i++) {
-        fprintf(diary, "Слот %d: [%d] - %s\n", i, p->inventory[i], get_item_name(p->inventory[i]));
-    }
-    fprintf(diary, "========================\n\n");
-    fclose(diary);
-}
-
-void generate_letter(const struct Player* p, int current_day) {
+void generate_letter(const Player* p, int current_day) {
     FILE* fin = fopen("input.txt", "r");
     if (!fin) {
         printf("[Ошибка] Файл input.txt не найден! Создайте его с текстом письма и тегами <NAME>, <DAY>, <ITEM>.\n");
@@ -120,7 +94,7 @@ void generate_letter(const struct Player* p, int current_day) {
     }
 
     char line[MAX_LINE_LEN];
-    const char* item_in_slot0 = get_item_name(p->inventory[0]);
+    const char* item_in_slot0 = g_item_names[p->inventory[0]];
 
     while (fgets(line, sizeof(line), fin)) {
         size_t len = strlen(line);
@@ -160,4 +134,22 @@ void generate_letter(const struct Player* p, int current_day) {
     fclose(fin);
     fclose(fout);
     printf("Письмо сгенерировано в output.txt\n");
+}
+
+/* Краткий отчёт о вылазке: дозапись в конец diary.txt */
+void write_adventure_report(const AdventureReport* rep) {
+    FILE* diary = fopen("diary.txt", "a");
+    if (!diary) {
+        printf("[Ошибка] Не удалось открыть diary.txt для записи отчёта.\n");
+        return;
+    }
+    fprintf(diary, "=== Отчёт о вылазке ===\n");
+    fprintf(diary, "Поход завершён: День %d, %02d:00, достигнут этаж %d\n",
+        rep->day, rep->hour, rep->floor_reached);
+    fprintf(diary, "Итог: %s\n", rep->outcome);
+    fprintf(diary, "Добыто ресурсов: %d, побеждено монстров: %d, заработано золота: %d\n",
+        rep->resources_mined, rep->monsters_defeated, rep->gold_earned);
+    fprintf(diary, "=======================\n\n");
+    fclose(diary);
+    printf("Отчёт о вылазке добавлен в diary.txt\n");
 }

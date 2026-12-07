@@ -1,60 +1,40 @@
 #ifndef ENTITY_H
 #define ENTITY_H
 
-#include "common.h"
+#include "player.h"
+#include "map.h"
 
-struct Map;     /* предварительные объявления: полные типы подключаются в entity.c */
-struct Player;
+/* --- Бой --- */
+#define BATTLE_STAMINA_COST 2
+#define TROPHY_CHANCE_PERCENT 30
 
-#define MAX_ENTITIES 16   /* не больше сущностей на один этаж */
+/* --- Добыча --- */
+#define MINING_STAMINA_COST 1
+#define TREE_DROP_ID ITEM_WOOD
+#define ROCK_DROP_ID ITEM_STONE
 
-/* Базовые статы героя и силы объектов */
-#define HERO_BASE_ATTACK      5
-#define HERO_BASE_DEFENSE     3
-#define FOUNTAIN_ATTACK_BONUS  2
-#define FOUNTAIN_DEFENSE_BONUS 2
-#define CRYSTAL_MAX_HP_PERCENT 10
-#define ENEMY_GOLD_BASE        5
+/* --- Награды за поход --- */
+#define FLOOR_STAMINA_COST 5
+#define BASE_FLOOR_REWARD 10
 
-typedef enum {
-    ENTITY_NONE = 0,
-    ENTITY_FOUNTAIN,   /* 'F' — фонтан эффектов */
-    ENTITY_CRYSTAL,    /* '*' — кристалл крови */
-    ENTITY_ENEMY,      /* 'E' — противник */
-    ENTITY_RESOURCE    /* '$' — жила ресурсов */
-} EntityType;
-
-typedef enum {
-    FOUNTAIN_NONE = 0,
-    FOUNTAIN_ATK_UP,     /* +атака до конца этажа */
-    FOUNTAIN_DEF_UP,     /* +защита до конца этажа */
-    FOUNTAIN_ATK_DOWN,   /* -атака до конца этажа */
-    FOUNTAIN_DEF_DOWN    /* -защита до конца этажа */
-} FountainEffect;
-
+/* Сводка по походу: заполняется в adventure_mode, уходит в diary.txt */
 typedef struct {
-    EntityType type;
-    int r, c;
-    int alive;    /* объект ещё активен */
-    int hp;       /* запас здоровья врага */
-    int power;    /* сила врага */
-} Entity;
+    int day;               /* день, когда поход закончился */
+    int hour;              /* час, когда поход закончился */
+    int floor_reached;     /* максимальный достигнутый этаж */
+    int resources_mined;   /* добыто ресурсов */
+    int monsters_defeated; /* побеждено монстров */
+    int gold_earned;       /* заработано золота за поход */
+    const char* outcome;   /* чем закончился поход */
+} AdventureReport;
 
-typedef struct {
-    Entity items[MAX_ENTITIES];
-    int count;
-} Entities;
+/* Проставить ресурсам, что они роняют (дерево -> Дерево, камень -> Камень) */
+void init_resource_drops(Map* m);
 
-const char* fountain_effect_name(FountainEffect e);
-int  entity_at(const Entities* ents, int r, int c);
+int battle_monster(Player* p, Monster* mon, int* earned);
+int mine_resource(Player* p, Resource* res, Map* m);
+void faint_and_evacuate(Player* p, Map* m, const char* reason, int* day, int* hour);
 
-/* Генерация объектов этажа: рисует их символы прямо на сетке карты */
-void generate_entities(struct Map* m, Entities* ents, int floor_level);
-
-/* Взаимодействие героя с объектом в его текущей клетке */
-void interact_with_entities(struct Player* p, struct Map* m, Entities* ents, int floor_level);
-
-/* Сброс модификаторов фонтана при переходе на новый этаж */
-void reset_floor_effects(struct Player* p);
+void adventure_mode(Player* p, int* current_day, int* current_hour);
 
 #endif /* ENTITY_H */
